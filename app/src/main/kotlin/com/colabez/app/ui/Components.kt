@@ -215,6 +215,50 @@ fun copyToClipboard(context: Context, label: String, text: String) {
     cm.setPrimaryClip(ClipData.newPlainText(label, text))
 }
 
+fun readClipboardText(context: Context): String? {
+    val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return null
+    val clip = cm.primaryClip ?: return null
+    if (clip.itemCount == 0) return null
+    return clip.getItemAt(0).coerceToText(context)?.toString()?.trim()?.takeIf { it.isNotEmpty() }
+}
+
+/**
+ * Saves a local image file to the device's public Gallery (`Pictures/ColabEz`)
+ * using MediaStore (no storage permission needed on Android 10+).
+ */
+fun saveImageToGallery(context: Context, file: File): Result<android.net.Uri> = runCatching {
+    val resolver = context.contentResolver
+    val ext = file.extension.lowercase()
+    val mime = when (ext) {
+        "jpg", "jpeg" -> "image/jpeg"
+        "webp" -> "image/webp"
+        else -> "image/png"
+    }
+    val values = android.content.ContentValues().apply {
+        put(android.provider.MediaStore.Images.Media.DISPLAY_NAME, file.name)
+        put(android.provider.MediaStore.Images.Media.MIME_TYPE, mime)
+        put(
+            android.provider.MediaStore.Images.Media.RELATIVE_PATH,
+            "${android.os.Environment.DIRECTORY_PICTURES}/ColabEz",
+        )
+        put(android.provider.MediaStore.Images.Media.IS_PENDING, 1)
+    }
+    val uri = resolver.insert(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
+        ?: error("MediaStore insert failed")
+    try {
+        resolver.openOutputStream(uri)?.use { out ->
+            file.inputStream().use { input -> input.copyTo(out) }
+        } ?: error("Cannot open MediaStore output stream")
+        values.clear()
+        values.put(android.provider.MediaStore.Images.Media.IS_PENDING, 0)
+        resolver.update(uri, values, null, null)
+        uri
+    } catch (t: Throwable) {
+        resolver.delete(uri, null, null)
+        throw t
+    }
+}
+
 fun shareFile(context: Context, file: File, mimeType: String = "*/*") {
     val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
     val intent = Intent(Intent.ACTION_SEND).apply {

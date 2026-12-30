@@ -276,7 +276,13 @@ class ColabEzViewModel(
             if (ColabBridge.isAuthCompleted(raw)) {
                 _authUrl.value = null
             }
-            ColabBridge.parseEmail(raw)?.let { _accountEmail.value = it }
+            val parsedEmail = ColabBridge.parseEmail(raw)
+            if (parsedEmail != null) {
+                _accountEmail.value = parsedEmail
+            } else if (ColabBridge.isAuthCompleted(raw)) {
+                val whoRes = runtimeManager.run(ColabBridge.whoamiCommand(), timeoutMs = 30_000L, label = "colab whoami")
+                ColabBridge.parseEmail(extractStdout(whoRes))?.let { _accountEmail.value = it }
+            }
             formatExecResult(result)
         }
     }
@@ -350,6 +356,14 @@ class ColabEzViewModel(
 
     fun checkColabUsage() {
         runCommandToHome(ColabBridge.usageCommand(), "Checking Colab usage…")
+    }
+
+    fun startColabVm() {
+        val cfg = settings.value.colab
+        runCommandToHome(
+            command = ColabBridge.startVmCommand(cfg.sessionName, cfg.gpu),
+            label = "Starting ${cfg.gpu} VM (${cfg.sessionName})…",
+        )
     }
 
     fun checkWhoAmI() {
@@ -471,6 +485,15 @@ class ColabEzViewModel(
         val safeTarget = targetPath.trim().ifBlank { "/content/${file.name}" }
         val cmd = "colab upload -s ${ColabBridge.shellQuote(session)} ${ColabBridge.shellQuote("/workspace/${file.name}")} ${ColabBridge.shellQuote(safeTarget)} 2>&1"
         runCommandToHome(cmd, "Uploading ${file.name}…")
+    }
+
+    fun downloadFileFromColab(remotePath: String) {
+        val cleanRemote = remotePath.trim()
+        if (_busy.value || cleanRemote.isEmpty()) return
+        val session = settings.value.colab.sessionName
+        val fileName = cleanRemote.substringAfterLast('/').replace(Regex("""[^A-Za-z0-9._\-]"""), "_").ifBlank { "downloaded_file" }
+        val cmd = "colab download -s ${ColabBridge.shellQuote(session)} ${ColabBridge.shellQuote(cleanRemote)} ${ColabBridge.shellQuote("/workspace/$fileName")} 2>&1"
+        runCommandToHome(cmd, "Downloading $fileName…")
     }
 
     fun deleteWorkspaceFile(file: File) {

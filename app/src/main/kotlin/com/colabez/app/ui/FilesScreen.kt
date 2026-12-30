@@ -49,11 +49,13 @@ fun FilesScreen(
     output: String?,
     onImportAndUpload: (Uri) -> Unit,
     onUploadExisting: (File, String) -> Unit,
+    onDownloadFromColab: (String) -> Unit,
     onDeleteFile: (File) -> Unit,
 ) {
     val strings = LocalStrings.current
     val context = LocalContext.current
     var remoteDir by remember { mutableStateOf("/content") }
+    var downloadPath by remember { mutableStateOf("/content/") }
 
     val picker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument(),
@@ -93,6 +95,23 @@ fun FilesScreen(
                 Icon(Icons.Outlined.CloudUpload, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(strings.actionPickUpload)
+            }
+        }
+
+        SectionCard(title = strings.downloadFromColabTitle) {
+            OutlinedTextField(
+                value = downloadPath,
+                onValueChange = { downloadPath = it },
+                label = { Text(strings.downloadRemotePathHint) },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Button(
+                onClick = { onDownloadFromColab(downloadPath) },
+                enabled = !busy && status.colabCliInstalled && downloadPath.isNotBlank(),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(strings.actionDownloadFromColab)
             }
         }
 

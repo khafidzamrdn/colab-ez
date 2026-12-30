@@ -218,6 +218,8 @@ private fun ColabEzRoot(vm: ColabEzViewModel) {
                                         onSelectGpu = vm::setGpu,
                                         onCheckStatus = vm::checkColabStatus,
                                         onListSessions = vm::listColabSessions,
+                                        onStartVm = vm::startColabVm,
+                                        onCheckUsage = vm::checkColabUsage,
                                         onStopSession = vm::stopColabSession,
                                         onOpenStudio = { selectedTab = 1 },
                                         onRunCommand = { vm.runCommandToHome(it) },
@@ -248,6 +250,7 @@ private fun ColabEzRoot(vm: ColabEzViewModel) {
                                         output = commandOutput,
                                         onImportAndUpload = { uri -> vm.importFileToWorkspace(uri, uploadAfter = true) },
                                         onUploadExisting = vm::uploadWorkspaceFileToColab,
+                                        onDownloadFromColab = vm::downloadFileFromColab,
                                         onDeleteFile = vm::deleteWorkspaceFile,
                                     )
                                     3 -> ConsoleScreen(

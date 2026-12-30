@@ -223,23 +223,46 @@ fun OnboardingScreen(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    OutlinedButton(
-                        onClick = {
-                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(authUrl)))
-                        },
+                    Row(
                         modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        Icon(Icons.Outlined.OpenInBrowser, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(strings.authOpenBrowser)
+                        OutlinedButton(
+                            onClick = {
+                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(authUrl)))
+                            },
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Icon(Icons.Outlined.OpenInBrowser, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(strings.authOpenBrowser, maxLines = 1)
+                        }
+                        OutlinedButton(
+                            onClick = { copyToClipboard(context, "Colab OAuth", authUrl) },
+                        ) {
+                            Text(strings.copy)
+                        }
                     }
-                    OutlinedTextField(
-                        value = authCode,
-                        onValueChange = { authCode = it },
-                        label = { Text(strings.authCodeHint) },
-                        singleLine = true,
+                    Row(
                         modifier = Modifier.fillMaxWidth(),
-                    )
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        OutlinedTextField(
+                            value = authCode,
+                            onValueChange = { authCode = it },
+                            label = { Text(strings.authCodeHint) },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f),
+                        )
+                        OutlinedButton(
+                            onClick = {
+                                readClipboardText(context)?.let { authCode = it }
+                            },
+                        ) {
+                            Text(strings.pasteCode)
+                        }
+                    }
                     Button(
                         onClick = {
                             onSubmitAuthCode(authCode)

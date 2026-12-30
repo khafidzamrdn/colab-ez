@@ -393,6 +393,11 @@ fun StudioScreen(
 
         // Gallery
         SectionCard(title = "${strings.galleryTitle} (${gallery.size})") {
+            Text(
+                strings.galleryPersistHint,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
             if (gallery.isEmpty()) {
                 Text(
                     strings.galleryEmpty,
@@ -428,6 +433,19 @@ fun StudioScreen(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.weight(1f),
                             )
+                            IconButton(
+                                onClick = {
+                                    saveImageToGallery(context, file)
+                                        .onSuccess {
+                                            android.widget.Toast.makeText(context, strings.savedToGallery, android.widget.Toast.LENGTH_SHORT).show()
+                                        }
+                                        .onFailure {
+                                            android.widget.Toast.makeText(context, strings.saveFailed, android.widget.Toast.LENGTH_SHORT).show()
+                                        }
+                                },
+                            ) {
+                                Icon(Icons.Outlined.Download, contentDescription = strings.saveToGallery, modifier = Modifier.size(18.dp))
+                            }
                             IconButton(onClick = { shareFile(context, file, "image/*") }) {
                                 Icon(Icons.Outlined.Share, contentDescription = strings.share, modifier = Modifier.size(18.dp))
                             }
@@ -461,8 +479,23 @@ fun StudioScreen(
                 }
             },
             confirmButton = {
-                TextButton(onClick = { shareFile(context, file, "image/*") }) {
-                    Text(strings.share)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TextButton(
+                        onClick = {
+                            saveImageToGallery(context, file)
+                                .onSuccess {
+                                    android.widget.Toast.makeText(context, strings.savedToGallery, android.widget.Toast.LENGTH_SHORT).show()
+                                }
+                                .onFailure {
+                                    android.widget.Toast.makeText(context, strings.saveFailed, android.widget.Toast.LENGTH_SHORT).show()
+                                }
+                        },
+                    ) {
+                        Text(strings.saveToGallery)
+                    }
+                    TextButton(onClick = { shareFile(context, file, "image/*") }) {
+                        Text(strings.share)
+                    }
                 }
             },
             dismissButton = {

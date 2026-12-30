@@ -50,6 +50,8 @@ fun HomeScreen(
     onSelectGpu: (String) -> Unit,
     onCheckStatus: () -> Unit,
     onListSessions: () -> Unit,
+    onStartVm: () -> Unit,
+    onCheckUsage: () -> Unit,
     onStopSession: () -> Unit,
     onOpenStudio: () -> Unit,
     onRunCommand: (String) -> Unit,
@@ -157,6 +159,25 @@ fun HomeScreen(
                     Icon(Icons.Outlined.ListAlt, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(strings.actionListSessions, maxLines = 1)
+                }
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                FilledTonalButton(
+                    onClick = onStartVm,
+                    enabled = !busy && status.colabCliInstalled,
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Text(strings.actionStartVm, maxLines = 1)
+                }
+                FilledTonalButton(
+                    onClick = onCheckUsage,
+                    enabled = !busy && status.colabCliInstalled,
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Text(strings.actionCheckUsage, maxLines = 1)
                 }
             }
             Row(
