@@ -31,10 +31,32 @@ jobs:
       - name: Verify PRoot binary checksums
         run: sha256sum -c scripts/proot-binaries.sha256
 
+      - name: Prepare persistent keystore
+        id: keystore
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ] && [ -n "$ANDROID_KEYSTORE_PASSWORD" ] && [ -n "$ANDROID_KEY_ALIAS" ] && [ -n "$ANDROID_KEY_PASSWORD" ]; then
+            echo "$ANDROID_KEYSTORE_BASE64" | tr -d '\n\r ' | base64 -d > "$RUNNER_TEMP/colabez-signing.jks"
+            echo "path=$RUNNER_TEMP/colabez-signing.jks" >> "$GITHUB_OUTPUT"
+            echo "Persistent keystore configured for in-place updates."
+          else
+            echo "::warning::ANDROID_KEYSTORE_* secrets not configured; falling back to ephemeral debug keystore (users will need to uninstall before updating)."
+            echo "path=" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Run unit tests
         run: ./gradlew :app:testDebugUnitTest --no-daemon
 
       - name: Build debug APK
+        env:
+          KEYSTORE_PATH: ${{ steps.keystore.outputs.path }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: ./gradlew :app:assembleDebug --no-daemon
 
       - name: Rename APK asset
