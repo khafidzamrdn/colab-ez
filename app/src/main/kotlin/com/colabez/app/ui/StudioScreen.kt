@@ -60,7 +60,13 @@ import com.colabez.app.core.i18n.LocalStrings
 import com.colabez.app.core.runtime.MicroRuntimeStatus
 import com.colabez.app.core.tool.ColabBridge
 import com.colabez.app.core.tool.ColabRemoteInventory
+import com.colabez.app.core.util.PromptTranslator
 import com.colabez.app.core.util.formatFileSize
+import androidx.compose.material.icons.outlined.Translate
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import kotlinx.coroutines.launch
 import java.io.File
 
 @Composable
@@ -73,6 +79,7 @@ fun StudioScreen(
     inventory: ColabRemoteInventory,
     gallery: List<File>,
     onSelectModel: (String) -> Unit,
+    onSetHfToken: (String) -> Unit,
     onWarmup: (String?) -> Unit,
     onGenerate: (prompt: String, negative: String, size: String, steps: Int, cfg: Double) -> Unit,
     onImportModel: (Uri) -> Unit,
@@ -82,10 +89,14 @@ fun StudioScreen(
 ) {
     val strings = LocalStrings.current
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
 
     var prompt by remember { mutableStateOf("") }
     var negativePrompt by remember { mutableStateOf("") }
     var customModel by remember(settings.colab.modelId) { mutableStateOf(settings.colab.modelId) }
+    var hfTokenDraft by remember(settings.colab.hfToken) { mutableStateOf(settings.colab.hfToken) }
+    var translating by remember { mutableStateOf(false) }
+    var translateError by remember { mutableStateOf<String?>(null) }
     var size by remember(settings.colab.defaultWidth, settings.colab.defaultHeight) {
         mutableStateOf("${settings.colab.defaultWidth}x${settings.colab.defaultHeight}")
     }
@@ -138,6 +149,19 @@ fun StudioScreen(
                 value = customModel,
                 onValueChange = { customModel = it },
                 label = { Text(strings.modelLabel) },
+                supportingText = { Text(strings.hfModelHint) },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            OutlinedTextField(
+                value = hfTokenDraft,
+                onValueChange = {
+                    hfTokenDraft = it
+                    onSetHfToken(it)
+                },
+                label = { Text(strings.hfTokenLabel) },
+                placeholder = { Text(strings.hfTokenHint) },
+                visualTransformation = PasswordVisualTransformation(),
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
             )
@@ -184,12 +208,53 @@ fun StudioScreen(
         SectionCard(title = strings.promptLabel) {
             OutlinedTextField(
                 value = prompt,
-                onValueChange = { prompt = it },
+                onValueChange = {
+                    prompt = it
+                    translateError = null
+                },
                 placeholder = { Text(strings.promptPlaceholder) },
                 modifier = Modifier.fillMaxWidth(),
                 minLines = 3,
                 maxLines = 6,
             )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                FilledTonalButton(
+                    onClick = {
+                        if (prompt.isBlank() || translating) return@FilledTonalButton
+                        translating = true
+                        translateError = null
+                        scope.launch {
+                            val result = PromptTranslator.translateToEnglish(prompt)
+                            translating = false
+                            result.onSuccess { translated ->
+                                if (translated.isNotBlank()) prompt = translated
+                            }.onFailure {
+                                translateError = strings.translateFailed
+                            }
+                        }
+                    },
+                    enabled = !translating && prompt.isNotBlank(),
+                ) {
+                    if (translating) {
+                        CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                    } else {
+                        Icon(Icons.Outlined.Translate, contentDescription = null, modifier = Modifier.size(18.dp))
+                    }
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(if (translating) strings.translating else strings.actionTranslateEn, maxLines = 1)
+                }
+            }
+            if (!translateError.isNullOrBlank()) {
+                Text(
+                    text = translateError.orEmpty(),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                )
+            }
             OutlinedTextField(
                 value = negativePrompt,
                 onValueChange = { negativePrompt = it },

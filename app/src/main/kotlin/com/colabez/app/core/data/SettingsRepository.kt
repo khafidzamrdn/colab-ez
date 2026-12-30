@@ -43,6 +43,7 @@ class SettingsRepository(private val context: Context) {
                 timeoutSec = prefs[KEY_COLAB_TIMEOUT] ?: 600,
                 keepSessionAlive = prefs[KEY_COLAB_KEEP_ALIVE] ?: true,
                 showOutputInline = prefs[KEY_COLAB_INLINE] ?: true,
+                hfToken = prefs[KEY_COLAB_HF_TOKEN] ?: "",
             ),
             recentCommands = decodeStringList(prefs[KEY_RECENT_COMMANDS]),
         )
@@ -77,6 +78,7 @@ class SettingsRepository(private val context: Context) {
             prefs[KEY_COLAB_TIMEOUT] = colab.timeoutSec
             prefs[KEY_COLAB_KEEP_ALIVE] = colab.keepSessionAlive
             prefs[KEY_COLAB_INLINE] = colab.showOutputInline
+            prefs[KEY_COLAB_HF_TOKEN] = colab.hfToken
         }
     }
 
@@ -170,6 +172,7 @@ class SettingsRepository(private val context: Context) {
         private val KEY_COLAB_TIMEOUT = intPreferencesKey("colab_timeout")
         private val KEY_COLAB_KEEP_ALIVE = booleanPreferencesKey("colab_keep_alive")
         private val KEY_COLAB_INLINE = booleanPreferencesKey("colab_inline")
+        private val KEY_COLAB_HF_TOKEN = stringPreferencesKey("colab_hf_token")
         private val KEY_RECENT_COMMANDS = stringPreferencesKey("recent_commands")
     }
 }

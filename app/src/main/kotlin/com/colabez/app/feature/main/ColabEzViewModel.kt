@@ -176,17 +176,25 @@ class ColabEzViewModel(
 
     fun setModelId(modelId: String) {
         viewModelScope.launch {
+            val normalized = com.colabez.app.core.util.PromptTranslator.normalizeModelInput(modelId)
             val current = settingsRepository.current().colab
-            val preset = ColabBridge.findCatalogModel(modelId)
+            val preset = ColabBridge.findCatalogModel(normalized)
             settingsRepository.setColabSettings(
                 current.copy(
-                    modelId = modelId.trim(),
+                    modelId = normalized,
                     defaultSteps = preset?.defaultSteps ?: current.defaultSteps,
                     defaultGuidance = preset?.defaultGuidance?.toFloat() ?: current.defaultGuidance,
                     defaultWidth = preset?.let { ColabBridge.parseSize(it.defaultSize).first } ?: current.defaultWidth,
                     defaultHeight = preset?.let { ColabBridge.parseSize(it.defaultSize).second } ?: current.defaultHeight,
                 ),
             )
+        }
+    }
+
+    fun setHfToken(token: String) {
+        viewModelScope.launch {
+            val current = settingsRepository.current().colab
+            settingsRepository.setColabSettings(current.copy(hfToken = token.trim()))
         }
     }
 
@@ -474,7 +482,8 @@ class ColabEzViewModel(
 
     fun prepareStudioModel(modelId: String? = null) {
         val cfg = settings.value.colab
-        val targetModel = modelId?.trim()?.takeIf { it.isNotEmpty() } ?: cfg.modelId
+        val rawModel = modelId?.trim()?.takeIf { it.isNotEmpty() } ?: cfg.modelId
+        val targetModel = com.colabez.app.core.util.PromptTranslator.normalizeModelInput(rawModel)
         runTask("Preparing $targetModel…", { _studioOutput.value = it }) {
             ensureScripts()
             val setupRes = runtimeManager.run(ColabBridge.setupCommand(), timeoutMs = 60_000L, label = "Sync studio scripts")
@@ -486,6 +495,7 @@ class ColabEzViewModel(
                     sessionName = cfg.sessionName,
                     gpu = cfg.gpu,
                     modelId = targetModel,
+                    hfToken = cfg.hfToken.ifBlank { null },
                     familyHint = cfg.modelFamily,
                 ),
                 timeoutMs = 900_000L,
@@ -507,6 +517,7 @@ class ColabEzViewModel(
         val cfg = settings.value.colab
         val trimmedPrompt = prompt.trim()
         if (trimmedPrompt.isEmpty()) return
+        val targetModel = com.colabez.app.core.util.PromptTranslator.normalizeModelInput(cfg.modelId)
         runTask("Generating image…", { _studioOutput.value = it }) {
             val setupRes = runtimeManager.run(ColabBridge.setupCommand(), timeoutMs = 60_000L, label = "Sync studio scripts")
             if (setupRes is RuntimeExecResult.Failed) {
@@ -515,11 +526,12 @@ class ColabEzViewModel(
             val cmd = ColabBridge.buildGenerateCommand(
                 sessionName = cfg.sessionName,
                 gpu = cfg.gpu,
-                modelId = cfg.modelId,
+                modelId = targetModel,
                 prompt = trimmedPrompt,
                 negativePrompt = negativePrompt.ifBlank { null },
                 size = size,
                 steps = steps,
+                hfToken = cfg.hfToken.ifBlank { null },
                 guidance = guidance,
                 familyHint = cfg.modelFamily,
             )

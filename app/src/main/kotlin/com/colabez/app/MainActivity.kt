@@ -233,6 +233,7 @@ private fun ColabEzRoot(vm: ColabEzViewModel) {
                                         inventory = inventory,
                                         gallery = gallery,
                                         onSelectModel = vm::setModelId,
+                                        onSetHfToken = vm::setHfToken,
                                         onWarmup = vm::prepareStudioModel,
                                         onGenerate = vm::generateImage,
                                         onImportModel = vm::importAndUploadLocalModel,

@@ -46,6 +46,7 @@ data class ColabSettings(
     val timeoutSec: Int = 600,
     val keepSessionAlive: Boolean = true,
     val showOutputInline: Boolean = true,
+    val hfToken: String = "",
 ) {
     companion object {
         val SUPPORTED_GPUS = listOf("T4", "L4", "A100", "V100", "CPU")
