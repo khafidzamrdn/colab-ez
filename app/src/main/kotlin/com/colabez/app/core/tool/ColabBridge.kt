@@ -776,24 +776,52 @@ def _load_pipeline(target):
         or tl.startswith("https://")
         or os.path.isfile(target)
     )
-    if is_single:
+    def _load_single_file(path_or_url):
         from diffusers import StableDiffusionPipeline, StableDiffusionXLPipeline
-        primary = StableDiffusionXLPipeline if _prefer_xl(target, tl) else StableDiffusionPipeline
+        primary = StableDiffusionXLPipeline if _prefer_xl(path_or_url, path_or_url.lower()) else StableDiffusionPipeline
         fallback = StableDiffusionPipeline if primary is StableDiffusionXLPipeline else StableDiffusionXLPipeline
         try:
-            return primary.from_single_file(target, torch_dtype=dtype, **token_kw)
+            return primary.from_single_file(path_or_url, torch_dtype=dtype, **token_kw)
         except Exception as first_err:
             print(f"[localmind] Single-file primary loader failed ({first_err}), retrying fallback...", flush=True)
-            return fallback.from_single_file(target, torch_dtype=dtype, **token_kw)
-    if device == "cuda" and dtype == torch.float16 and _prefer_xl(target, tl):
-        try:
-            return AutoPipelineForText2Image.from_pretrained(target, torch_dtype=dtype, variant="fp16", **token_kw)
-        except Exception as err:
-            if "variant" in str(err).lower() or "fp16" in str(err).lower() or "safetensors" in str(err).lower():
-                print("[localmind] No fp16 variant found, retrying default weights...", flush=True)
-                return AutoPipelineForText2Image.from_pretrained(target, torch_dtype=dtype, **token_kw)
-            raise
-    return AutoPipelineForText2Image.from_pretrained(target, torch_dtype=dtype, **token_kw)
+            return fallback.from_single_file(path_or_url, torch_dtype=dtype, **token_kw)
+
+    def _fallback_hf_single_file(repo_id):
+        from huggingface_hub import hf_hub_download, list_repo_files
+        files = list_repo_files(repo_id=repo_id, **token_kw)
+        ckpts = [f for f in files if f.lower().endswith((".safetensors", ".ckpt"))]
+        if not ckpts:
+            sample = ", ".join(files[:10])
+            raise RuntimeError(
+                f"Repo '{repo_id}' has no model_index.json and no .safetensors/.ckpt checkpoint files. "
+                f"Found files: {sample}"
+            )
+        ckpts.sort(key=lambda f: (0 if f.lower().endswith(".safetensors") else 1, f.count("/"), len(f)))
+        chosen = ckpts[0]
+        print(f"[localmind] Repo has no model_index.json; downloading single-file checkpoint: {chosen}", flush=True)
+        local_ckpt = hf_hub_download(repo_id=repo_id, filename=chosen, **token_kw)
+        return _load_single_file(local_ckpt)
+
+    if is_single:
+        return _load_single_file(target)
+    try:
+        if device == "cuda" and dtype == torch.float16 and _prefer_xl(target, tl):
+            try:
+                return AutoPipelineForText2Image.from_pretrained(target, torch_dtype=dtype, variant="fp16", **token_kw)
+            except Exception as err:
+                err_l = str(err).lower()
+                if "model_index.json" in err_l or "entry not found" in err_l:
+                    raise
+                if "variant" in err_l or "fp16" in err_l or "safetensors" in err_l:
+                    print("[localmind] No fp16 variant found, retrying default weights...", flush=True)
+                    return AutoPipelineForText2Image.from_pretrained(target, torch_dtype=dtype, **token_kw)
+                raise
+        return AutoPipelineForText2Image.from_pretrained(target, torch_dtype=dtype, **token_kw)
+    except Exception as err:
+        err_l = str(err).lower()
+        if "model_index.json" in err_l or "entry not found" in err_l:
+            return _fallback_hf_single_file(target)
+        raise
 
 cache_key = f"{model_id}|{family}"
 cache = globals().setdefault("_LM_PIPE_CACHE", {})
@@ -930,6 +958,32 @@ is_single = (
     or os.path.isfile(model_id)
 )
 
+def _load_single_file(path_or_url):
+    from diffusers import StableDiffusionPipeline, StableDiffusionXLPipeline
+    primary = StableDiffusionXLPipeline if _prefer_xl(path_or_url, path_or_url.lower()) else StableDiffusionPipeline
+    fallback = StableDiffusionPipeline if primary is StableDiffusionXLPipeline else StableDiffusionXLPipeline
+    try:
+        return primary.from_single_file(path_or_url, torch_dtype=dtype, **token_kw)
+    except Exception as first_err:
+        print(f"[localmind] Single-file primary loader failed ({first_err}), retrying fallback...", flush=True)
+        return fallback.from_single_file(path_or_url, torch_dtype=dtype, **token_kw)
+
+def _fallback_hf_single_file(repo_id):
+    from huggingface_hub import hf_hub_download, list_repo_files
+    files = list_repo_files(repo_id=repo_id, **token_kw)
+    ckpts = [f for f in files if f.lower().endswith((".safetensors", ".ckpt"))]
+    if not ckpts:
+        sample = ", ".join(files[:10])
+        raise RuntimeError(
+            f"Repo '{repo_id}' has no model_index.json and no .safetensors/.ckpt checkpoint files. "
+            f"Found files: {sample}"
+        )
+    ckpts.sort(key=lambda f: (0 if f.lower().endswith(".safetensors") else 1, f.count("/"), len(f)))
+    chosen = ckpts[0]
+    print(f"[localmind] Repo has no model_index.json; downloading single-file checkpoint: {chosen}", flush=True)
+    local_ckpt = hf_hub_download(repo_id=repo_id, filename=chosen, **token_kw)
+    return _load_single_file(local_ckpt)
+
 print(f"[localmind] Loading & warming up {model_id} [{family}] on {gpu_info}...", flush=True)
 if is_gguf:
     from diffusers import FluxPipeline, FluxTransformer2DModel, GGUFQuantizationConfig
@@ -945,25 +999,29 @@ if is_gguf:
         **token_kw,
     )
 elif is_single:
-    from diffusers import StableDiffusionPipeline, StableDiffusionXLPipeline
-    primary = StableDiffusionXLPipeline if _prefer_xl(model_id, lower) else StableDiffusionPipeline
-    fallback = StableDiffusionPipeline if primary is StableDiffusionXLPipeline else StableDiffusionXLPipeline
+    pipe = _load_single_file(model_id)
+else:
     try:
-        pipe = primary.from_single_file(model_id, torch_dtype=dtype, **token_kw)
-    except Exception as first_err:
-        print(f"[localmind] Single-file primary loader failed ({first_err}), retrying fallback...", flush=True)
-        pipe = fallback.from_single_file(model_id, torch_dtype=dtype, **token_kw)
-elif device == "cuda" and dtype == torch.float16 and _prefer_xl(model_id, lower):
-    try:
-        pipe = AutoPipelineForText2Image.from_pretrained(model_id, torch_dtype=dtype, variant="fp16", **token_kw)
-    except Exception as err:
-        if "variant" in str(err).lower() or "fp16" in str(err).lower() or "safetensors" in str(err).lower():
-            print("[localmind] No fp16 variant found, retrying default weights...", flush=True)
+        if device == "cuda" and dtype == torch.float16 and _prefer_xl(model_id, lower):
+            try:
+                pipe = AutoPipelineForText2Image.from_pretrained(model_id, torch_dtype=dtype, variant="fp16", **token_kw)
+            except Exception as err:
+                err_l = str(err).lower()
+                if "model_index.json" in err_l or "entry not found" in err_l:
+                    raise
+                if "variant" in err_l or "fp16" in err_l or "safetensors" in err_l:
+                    print("[localmind] No fp16 variant found, retrying default weights...", flush=True)
+                    pipe = AutoPipelineForText2Image.from_pretrained(model_id, torch_dtype=dtype, **token_kw)
+                else:
+                    raise
+        else:
             pipe = AutoPipelineForText2Image.from_pretrained(model_id, torch_dtype=dtype, **token_kw)
+    except Exception as err:
+        err_l = str(err).lower()
+        if "model_index.json" in err_l or "entry not found" in err_l:
+            pipe = _fallback_hf_single_file(model_id)
         else:
             raise
-else:
-    pipe = AutoPipelineForText2Image.from_pretrained(model_id, torch_dtype=dtype, **token_kw)
 
 if device == "cuda" and need_extra and vram_gb < 22.0 and hasattr(pipe, "enable_model_cpu_offload"):
     pipe.enable_model_cpu_offload()
