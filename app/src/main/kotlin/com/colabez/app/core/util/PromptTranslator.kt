@@ -123,16 +123,21 @@ object PromptTranslator {
 
     /**
      * Normalizes a Hugging Face URL (e.g. `https://huggingface.co/owner/repo/...`)
-     * into `owner/repo` while leaving local `/content/...` paths untouched.
+     * into `owner/repo` and strips accidentally pasted newlines or extra tokens
+     * while leaving local `/content/...` paths intact.
      */
     fun normalizeModelInput(raw: String): String {
-        val trimmed = raw.trim()
-        if (trimmed.startsWith("/")) return trimmed
+        val firstLine = raw.lineSequence()
+            .map { it.trim() }
+            .firstOrNull { it.isNotEmpty() }
+            ?: return ""
+        if (firstLine.startsWith("/")) return firstLine
+        val firstToken = firstLine.split(Regex("""\s+""")).firstOrNull().orEmpty()
         val hfPrefix = Regex("""^https?://(?:www\.)?huggingface\.co/([^/\s]+)/([^/\s?#]+)""", RegexOption.IGNORE_CASE)
-        val match = hfPrefix.find(trimmed)
+        val match = hfPrefix.find(firstToken)
         if (match != null) {
             return "${match.groupValues[1]}/${match.groupValues[2]}"
         }
-        return trimmed
+        return firstToken
     }
 }

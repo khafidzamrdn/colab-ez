@@ -12,8 +12,8 @@ android {
         applicationId = "com.colabez.app"
         minSdk = 29
         targetSdk = 35
-        versionCode = 3
-        versionName = "0.1.2"
+        versionCode = 4
+        versionName = "0.1.3"
 
         ndk {
             // Bundled PRoot binaries are built for 64-bit ARM (arm64-v8a).

@@ -23,6 +23,14 @@ class PromptTranslatorTest {
             "/content/localmind_models/my_model.safetensors",
             PromptTranslator.normalizeModelInput("/content/localmind_models/my_model.safetensors"),
         )
+        assertEquals(
+            "Heartsync/NSFW-Uncensored",
+            PromptTranslator.normalizeModelInput("Heartsync/NSFW-Uncensored\n       noobai-rou-\n       noobai-rou-wei-illustrious-xl-v50-sdxl"),
+        )
+        assertEquals(
+            "Heartsync/NSFW-Uncensored",
+            PromptTranslator.normalizeModelInput("  \nhttps://huggingface.co/Heartsync/NSFW-Uncensored/tree/main extra"),
+        )
     }
 
     @Test

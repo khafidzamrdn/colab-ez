@@ -147,7 +147,13 @@ fun StudioScreen(
             }
             OutlinedTextField(
                 value = customModel,
-                onValueChange = { customModel = it },
+                onValueChange = { raw ->
+                    customModel = if (raw.contains('\n') || raw.contains('\r')) {
+                        PromptTranslator.normalizeModelInput(raw)
+                    } else {
+                        raw
+                    }
+                },
                 label = { Text(strings.modelLabel) },
                 supportingText = { Text(strings.hfModelHint) },
                 singleLine = true,
@@ -171,8 +177,10 @@ fun StudioScreen(
             ) {
                 FilledTonalButton(
                     onClick = {
-                        onSelectModel(customModel)
-                        onWarmup(customModel)
+                        val cleaned = PromptTranslator.normalizeModelInput(customModel)
+                        customModel = cleaned
+                        onSelectModel(cleaned)
+                        onWarmup(cleaned)
                     },
                     enabled = !busy && status.colabCliInstalled,
                     modifier = Modifier.weight(1f),
